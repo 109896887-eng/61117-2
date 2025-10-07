@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>畫畫遊戲</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            touch-action: none; /* 防止在觸控設備上滾動頁面 */
+        }
+        canvas {
+            border: 2px solid #e5e7eb; /* 淺灰色邊框 */
+        }
+        #canvas-container {
+            cursor: crosshair;
+        }
+        .tool-button.active {
+            background-color: #3b82f6; /* 啟用時的藍色背景 */
+            color: white;
+            border-color: #3b82f6;
+        }
+        .tool-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center min-h-screen p-4">
+
+    <h1 class="text-3xl font-bold text-gray-800 mb-4">畫畫遊戲</h1>
+
+    <div id="toolbar" class="bg-white p-3 rounded-lg shadow-lg mb-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 w-full max-w-7xl">
+        <!-- 顏色設定 -->
+        <div class="flex items-center gap-4 border-r pr-6">
+            <div class="flex items-center gap-2">
+                <label for="colorPicker" class="text-sm font-medium text-gray-700">顏色:</label>
+                <input type="color" id="colorPicker" value="#000000" class="w-10 h-10 p-1 border border-gray-300 rounded-md cursor-pointer">
+            </div>
+            <div class="flex items-center gap-2">
+                <label class="text-sm font-medium text-gray-700">背景:</label>
+                <input type="color" id="bgColorPicker1" value="#ffffff" class="w-10 h-10 p-1 border border-gray-300 rounded-md cursor-pointer" title="漸層起始顏色">
+                <input type="color" id="bgColorPicker2" value="#e5e7eb" class="w-10 h-10 p-1 border border-gray-300 rounded-md cursor-pointer" title="漸層結束顏色">
+            </div>
+        </div>
+
+        <!-- 筆刷設定 -->
+        <div class="flex items-center gap-4 border-r pr-6">
+            <div class="flex items-center gap-2">
+                <label for="brushSize" class="text-sm font-medium text-gray-700">大小:</label>
+                <input type="range" id="brushSize" min="1" max="50" value="5" class="w-24 cursor-pointer">
+                <span id="brushSizeValue" class="text-sm text-gray-600 w-6 text-center">5</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="brushShape" class="text-sm font-medium text-gray-700">形狀:</label>
+                <select id="brushShape" class="p-2 border-2 border-gray-300 rounded-md bg-white">
+                    <option value="round">圓形</option>
+                    <option value="square">方形</option>
+                </select>
+            </div>
+            <div class="flex items-center gap-2">
+                <label for="brushTexture" class="text-sm font-medium text-gray-700">材質:</label>
+                <select id="brushTexture" class="p-2 border-2 border-gray-300 rounded-md bg-white">
+                    <option value="solid">實心</option>
+                    <option value="spray">噴漆</option>
+                    <option value="pencil">鉛筆</option>
+                    <option value="chalk">粉筆</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 工具 -->
+        <div class="flex items-center gap-2 border-r pr-6">
+            <button id="brushBtn" class="tool-button active p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="筆刷"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+            <button id="eraserBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="橡皮擦"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21H7Z"/><path d="M22 21H7"/><path d="m5 12 5 5"/></svg></button>
+            <button id="fillBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="油漆桶"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22A10 10 0 0 0 22 12c0-5-4-9-9-9-2.5 0-4.8 1-6.5 2.5"/><path d="M8.5 2.5 4 7.5"/><path d="M12 22a10 10 0 0 1-10-10V7.5L7.5 2"/></svg></button>
+            <button id="eyedropperBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="滴管"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9a3 3 0 0 0-4-4L1 18v3Z"/><path d="m15 7 4 4"/></svg></button>
+            <button id="lineBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="直線"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+            <button id="rectBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="矩形"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg></button>
+            <button id="circleBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="圓形"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/></svg></button>
+        </div>
+
+        <!-- 操作 -->
+        <div class="flex items-center gap-2">
+            <button id="undoBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="上一步"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg></button>
+            <button id="redoBtn" class="tool-button p-2 border-2 border-gray-300 rounded-md hover:bg-gray-200 transition-colors" title="下一步"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg></button>
+            <button id="clearBtn" class="bg-red-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors">清除</button>
+            <button id="downloadBtn" class="bg-green-500 text-white font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors">下載</button>
+        </div>
+    </div>
+
+    <!-- 畫布容器 -->
+    <div id="canvas-container" class="relative rounded-lg shadow-lg">
+        <canvas id="backgroundCanvas" class="absolute top-0 left-0 rounded-lg z-0"></canvas>
+        <canvas id="drawingCanvas" class="absolute top-0 left-0 rounded-lg z-1"></canvas>
+        <canvas id="previewCanvas" class="absolute top-0 left-0 rounded-lg z-2"></canvas>
+    </div>
+
+    <script>
+        window.addEventListener('load', () => {
+            const container = document.getElementById('canvas-container');
+            const previewCanvas = document.getElementById('previewCanvas');
+            const previewCtx = previewCanvas.getContext('2d');
+            const drawingCanvas = document.getElementById('drawingCanvas');
+            const drawCtx = drawingCanvas.getContext('2d');
+            const backgroundCanvas = document.getElementById('backgroundCanvas');
+            const bgCtx = backgroundCanvas.getContext('2d');
+            const toolbar = document.getElementById('toolbar');
+            
+            // 工具控制項...
+            const allToolBtns = document.querySelectorAll('.tool-button');
+            const toolBtns = {
+                brush: document.getElementById('brushBtn'),
+                eraser: document.getElementById('eraserBtn'),
+                fill: document.getElementById('fillBtn'),
+                eyedropper: document.getElementById('eyedropperBtn'),
+                line: document.getElementById('lineBtn'),
+                rect: document.getElementById('rectBtn'),
+                circle: document.getElementById('circleBtn'),
+            };
+
+            const colorPicker = document.getElementById('colorPicker');
+            const [bgColorPicker1, bgColorPicker2] = [document.getElementById('bgColorPicker1'), document.getElementById('bgColorPicker2')];
+            const brushSize = document.getElementById('brushSize');
+            const brushSizeValue = document.getElementById('brushSizeValue');
+            const brushShape = document.getElementById('brushShape');
+            const brushTexture = document.getElementById('brushTexture');
+            const [undoBtn, redoBtn, clearBtn, downloadBtn] = [document.getElementById('undoBtn'), document.getElementById('redoBtn'), document.getElementById('clearBtn'), document.getElementById('downloadBtn')];
+            
+            let isDrawing = false;
+            let currentTool = 'brush';
+            let startX, startY, lastX, lastY;
+
+            let history = [], redoStack = [], MAX_HISTORY_SIZE = 30;
+
+            function resizeCanvas() {
+                const parent = container.parentElement;
+                const toolbarHeight = toolbar.offsetHeight;
+                const padding = 32; 
+                const maxWidth = parent.clientWidth - padding;
+                const maxHeight = window.innerHeight - toolbarHeight - (padding * 2.5);
+
+                let canvasWidth = maxWidth;
+                let canvasHeight = canvasWidth * 0.75;
+                if (canvasHeight > maxHeight) {
+                    canvasHeight = maxHeight;
+                    canvasWidth = canvasHeight / 0.75;
+                }
+                
+                container.style.width = `${canvasWidth}px`;
+                container.style.height = `${canvasHeight}px`;
+
+                const dpr = window.devicePixelRatio || 1;
+                [previewCanvas, drawingCanvas, backgroundCanvas].forEach(canvas => {
+                    canvas.width = canvasWidth * dpr;
+                    canvas.height = canvasHeight * dpr;
+                    canvas.style.width = `${canvasWidth}px`;
+                    canvas.style.height = `${canvasHeight}px`;
+                });
+
+                [previewCtx, drawCtx, bgCtx].forEach(ctx => ctx.scale(dpr, dpr));
+                fillCanvasBackground();
+
+                history = []; redoStack = [];
+                saveState();
+                updateUndoRedoButtons();
+            }
+
+            function fillCanvasBackground() {
+                const gradient = bgCtx.createLinearGradient(0, 0, 0, backgroundCanvas.height / (window.devicePixelRatio || 1));
+                gradient.addColorStop(0, bgColorPicker1.value);
+                gradient.addColorStop(1, bgColorPicker2.value);
+                bgCtx.fillStyle = gradient;
+                bgCtx.fillRect(0, 0, backgroundCanvas.width, backgroundCanvas.height);
+            }
+            
+            function draw(e) {
+                if (!isDrawing) return;
+                e.preventDefault();
+                const { x, y } = getMousePos(e);
+                
+                const commonDraw = (ctx) => {
+                    const texture = brushTexture.value;
+                    const size = brushSize.value;
+                    ctx.fillStyle = ctx.strokeStyle = colorPicker.value;
+                    ctx.lineCap = brushShape.value === 'round' ? 'round' : 'square';
+                    ctx.lineJoin = brushShape.value === 'round' ? 'round' : 'miter';
+
+                    switch (texture) {
+                        case 'pencil': ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(1, size / 4); break;
+                        case 'chalk': ctx.globalAlpha = 0.4; ctx.lineWidth = size * (0.8 + Math.random() * 0.4); break;
+                        default: ctx.globalAlpha = 1.0; ctx.lineWidth = size; break;
+                    }
+                };
+
+                commonDraw(drawCtx);
+                commonDraw(previewCtx);
+
+                switch (currentTool) {
+                    case 'brush':
+                    case 'eraser':
+                        drawCtx.globalCompositeOperation = currentTool === 'eraser' ? 'destination-out' : 'source-over';
+                        drawCtx.beginPath();
+                        drawCtx.moveTo(lastX, lastY);
+                        drawCtx.lineTo(x, y);
+                        drawCtx.stroke();
+                        [lastX, lastY] = [x, y];
+                        break;
+                    case 'line':
+                        previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                        previewCtx.beginPath();
+                        previewCtx.moveTo(startX, startY);
+                        previewCtx.lineTo(x, y);
+                        previewCtx.stroke();
+                        break;
+                    case 'rect':
+                        previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                        previewCtx.strokeRect(startX, startY, x - startX, y - startY);
+                        break;
+                    case 'circle':
+                        previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                        const radius = Math.sqrt(Math.pow(x - startX, 2) + Math.pow(y - startY, 2));
+                        previewCtx.beginPath();
+                        previewCtx.arc(startX, startY, radius, 0, Math.PI * 2);
+                        previewCtx.stroke();
+                        break;
+                }
+            }
+
+            function getMousePos(e) {
+                const rect = previewCanvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - rect.left, y: clientY - rect.top };
+            }
+
+            function startDrawing(e) {
+                if (currentTool === 'fill' || currentTool === 'eyedropper') return;
+                isDrawing = true;
+                const { x, y } = getMousePos(e);
+                [startX, startY] = [x, y];
+                [lastX, lastY] = [x, y];
+                if (currentTool === 'brush' || currentTool === 'eraser') draw(e);
+            }
+
+            function stopDrawing(e) {
+                if (!isDrawing) return;
+                isDrawing = false;
+                previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                draw(e); // Draw final shape
+                saveState();
+            }
+
+            function handleClick(e) {
+                const { x, y } = getMousePos(e);
+                if (currentTool === 'fill') floodFill(x, y);
+                if (currentTool === 'eyedropper') pickColor(x, y);
+            }
+
+            function floodFill(startX, startY) {
+                const dpr = window.devicePixelRatio || 1;
+                const fillX = Math.floor(startX * dpr);
+                const fillY = Math.floor(startY * dpr);
+                const imageData = drawCtx.getImageData(0, 0, drawingCanvas.width, drawingCanvas.height);
+                const data = imageData.data;
+                const startPos = (fillY * drawingCanvas.width + fillX) * 4;
+                const startColor = [data[startPos], data[startPos+1], data[startPos+2], data[startPos+3]];
+                const fillColor = hexToRgb(colorPicker.value);
+
+                if (isSameColor(startColor, [...fillColor, 255])) return;
+
+                const stack = [[fillX, fillY]];
+                while (stack.length) {
+                    const [x, y] = stack.pop();
+                    const currentPos = (y * drawingCanvas.width + x) * 4;
+                    if (!isSameColor([data[currentPos], data[currentPos+1], data[currentPos+2], data[currentPos+3]], startColor)) continue;
+                    
+                    data[currentPos] = fillColor[0];
+                    data[currentPos+1] = fillColor[1];
+                    data[currentPos+2] = fillColor[2];
+                    data[currentPos+3] = 255;
+
+                    if (x > 0) stack.push([x-1, y]);
+                    if (x < drawingCanvas.width - 1) stack.push([x+1, y]);
+                    if (y > 0) stack.push([x, y-1]);
+                    if (y < drawingCanvas.height - 1) stack.push([x, y+1]);
+                }
+                drawCtx.putImageData(imageData, 0, 0);
+                saveState();
+            }
+
+            function pickColor(x, y) {
+                const dpr = window.devicePixelRatio || 1;
+                const tempCtx = document.createElement('canvas').getContext('2d');
+                tempCtx.canvas.width = drawingCanvas.width; tempCtx.canvas.height = drawingCanvas.height;
+                tempCtx.drawImage(backgroundCanvas, 0, 0);
+                tempCtx.drawImage(drawingCanvas, 0, 0);
+                const p = tempCtx.getImageData(x * dpr, y * dpr, 1, 1).data;
+                colorPicker.value = rgbToHex(p[0], p[1], p[2]);
+                toolBtns.brush.click();
+            }
+
+            function isSameColor(c1, c2) {
+                return c1[0] === c2[0] && c1[1] === c2[1] && c1[2] === c2[2] && c1[3] === c2[3];
+            }
+            function hexToRgb(hex) {
+                let r = 0, g = 0, b = 0;
+                if (hex.length == 4) {
+                    r = "0x" + hex[1] + hex[1]; g = "0x" + hex[2] + hex[2]; b = "0x" + hex[3] + hex[3];
+                } else if (hex.length == 7) {
+                    r = "0x" + hex[1] + hex[2]; g = "0x" + hex[3] + hex[4]; b = "0x" + hex[5] + hex[6];
+                }
+                return [+r, +g, +b];
+            }
+            function rgbToHex(r, g, b) {
+                return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+            }
+            
+            function saveState() {
+                redoStack = [];
+                if (history.length >= MAX_HISTORY_SIZE) history.shift();
+                history.push(drawCtx.getImageData(0, 0, drawingCanvas.width, drawingCanvas.height));
+                updateUndoRedoButtons();
+            }
+
+            function undo() {
+                if (history.length > 1) {
+                    redoStack.push(history.pop());
+                    drawCtx.putImageData(history[history.length - 1], 0, 0);
+                    updateUndoRedoButtons();
+                }
+            }
+
+            function redo() {
+                if (redoStack.length > 0) {
+                    const state = redoStack.pop();
+                    history.push(state);
+                    drawCtx.putImageData(state, 0, 0);
+                    updateUndoRedoButtons();
+                }
+            }
+
+            function updateUndoRedoButtons() {
+                undoBtn.disabled = history.length <= 1;
+                redoBtn.disabled = redoStack.length === 0;
+            }
+
+            Object.entries(toolBtns).forEach(([name, btn]) => {
+                btn.addEventListener('click', () => {
+                    currentTool = name;
+                    container.style.cursor = (name === 'eyedropper' || name === 'fill') ? 'copy' : 'crosshair';
+                    allToolBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                });
+            });
+
+            container.addEventListener('mousedown', startDrawing);
+            container.addEventListener('mousemove', draw);
+            container.addEventListener('mouseup', stopDrawing);
+            container.addEventListener('mouseleave', () => isDrawing && stopDrawing());
+            container.addEventListener('touchstart', (e) => { e.preventDefault(); startDrawing(e); }, { passive: false });
+            container.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); }, { passive: false });
+            container.addEventListener('touchend', (e) => { e.preventDefault(); stopDrawing(e); });
+            container.addEventListener('click', handleClick);
+
+            brushSize.addEventListener('input', e => brushSizeValue.textContent = e.target.value);
+            clearBtn.addEventListener('click', () => { drawCtx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height); saveState(); });
+            bgColorPicker1.addEventListener('input', fillCanvasBackground);
+            bgColorPicker2.addEventListener('input', fillCanvasBackground);
+            undoBtn.addEventListener('click', undo);
+            redoBtn.addEventListener('click', redo);
+
+            downloadBtn.addEventListener('click', () => {
+                const tempCtx = document.createElement('canvas').getContext('2d');
+                tempCtx.canvas.width = drawingCanvas.width; tempCtx.canvas.height = drawingCanvas.height;
+                tempCtx.drawImage(backgroundCanvas, 0, 0);
+                tempCtx.drawImage(drawingCanvas, 0, 0);
+                const link = document.createElement('a');
+                link.download = '我的畫作.png';
+                link.href = tempCtx.canvas.toDataURL();
+                link.click();
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+        });
+    </script>
+</body>
+</html>
+
